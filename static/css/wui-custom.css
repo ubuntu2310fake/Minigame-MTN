@@ -1,0 +1,336 @@
+/* Font Minecraft Unicode từ tài nguyên người dùng */
+@font-face {
+    font-family: "MinecraftUnicode";
+    src: url("/static/fonts/minecraft-unicode.otf.woff2") format("woff2"),
+         url("/static/fonts/minecraft-unicode.otf") format("opentype");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Minecrafter";
+    src: url("/static/fonts/Minecrafter.Reg.ttf") format("truetype");
+    font-display: swap;
+}
+
+:root {
+    --wui-accent: #005fba;
+    --wui-accent-hover: #196ec0;
+    --wui-accent-active: #004e98;
+    --wui-green: #107c10;
+    --wui-green-hover: #169416;
+    --wui-danger: #c42b1c;
+    --wui-danger-hover: #d83b2a;
+    --wui-surface: rgba(249, 249, 249, 0.92);
+    --wui-card: #ffffff;
+    --wui-border: rgba(0, 0, 0, 0.08);
+    --wui-text: #1a1a1a;
+    --wui-subtext: #5c5c5c;
+    --wui-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
+}
+
+* {
+    box-sizing: border-box;
+    font-family: "MinecraftUnicode", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Custom WinUI 3 Dropdown (CẤM dùng <select> mặc định) */
+.wui-dropdown {
+    position: relative;
+    display: inline-block;
+    min-width: 180px;
+    user-select: none;
+}
+
+.wui-dropdown-trigger {
+    width: 100%;
+    height: 36px;
+    padding: 0 36px 0 12px;
+    background: #fbfbfb;
+    border: 1px solid #d6d6d6;
+    border-bottom: 1.5px solid #999999;
+    border-radius: 5px;
+    color: var(--wui-text);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s ease, border-color 0.12s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wui-dropdown-trigger:hover {
+    background: #f3f3f3;
+}
+
+.wui-dropdown-trigger:active,
+.wui-dropdown.open .wui-dropdown-trigger {
+    border-bottom-color: var(--wui-accent);
+    background: #ffffff;
+}
+
+.wui-dropdown-trigger::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid #444;
+    border-bottom: 2px solid #444;
+    transform: translateY(-65%) rotate(45deg);
+    transition: transform 0.16s ease;
+}
+
+.wui-dropdown.open .wui-dropdown-trigger::after {
+    transform: translateY(-25%) rotate(225deg);
+}
+
+.wui-dropdown-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    background: rgba(252, 252, 252, 0.98);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    z-index: 900;
+    display: none;
+    max-height: 240px;
+    overflow-y: auto;
+    animation: wuiFlyout 0.14s ease-out;
+}
+
+.wui-dropdown.open .wui-dropdown-menu {
+    display: block;
+}
+
+.wui-dropdown-option {
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    color: var(--wui-text);
+    cursor: pointer;
+    position: relative;
+    transition: background 0.1s ease;
+}
+
+.wui-dropdown-option:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.wui-dropdown-option.selected {
+    background: rgba(0, 95, 186, 0.1);
+    font-weight: 600;
+    padding-left: 16px;
+}
+
+.wui-dropdown-option.selected::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--wui-accent);
+}
+
+/* WinUI 3 ContentDialog / Hộp thoại xác nhận thiết kế riêng */
+.wui-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 16px;
+}
+
+.wui-dialog-backdrop.open {
+    display: flex;
+    animation: wuiFadeIn 0.16s ease-out;
+}
+
+.wui-dialog {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 10px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    animation: wuiScaleIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.wui-dialog-body {
+    padding: 22px 24px 18px;
+}
+
+.wui-dialog-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--wui-text);
+    margin: 0 0 8px;
+}
+
+.wui-dialog-content {
+    font-size: 14px;
+    color: #3a3a3a;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.wui-dialog-footer {
+    background: #f3f3f3;
+    border-top: 1px solid #e5e5e5;
+    padding: 14px 20px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+/* WinUI 3 Input & Cards */
+.wui-input {
+    height: 36px;
+    padding: 0 12px;
+    background: #ffffff;
+    border: 1px solid #d1d1d1;
+    border-bottom: 1.5px solid #8a8a8a;
+    border-radius: 5px;
+    color: var(--wui-text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.12s ease;
+}
+
+.wui-input:focus {
+    border-bottom: 2px solid var(--wui-accent);
+}
+
+.wui-btn {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 5px;
+    font-size: 13.5px;
+    cursor: pointer;
+    border: 1px solid #d6d6d6;
+    border-bottom: 1.5px solid #b5b5b5;
+    background: #fbfbfb;
+    color: #1a1a1a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.12s ease, transform 0.08s ease;
+    user-select: none;
+}
+
+.wui-btn:hover {
+    background: #f0f0f0;
+}
+
+.wui-btn:active {
+    transform: scale(0.98);
+}
+
+.wui-btn-primary {
+    background: var(--wui-accent);
+    color: #fff;
+    border-color: #0b5196;
+    border-bottom-color: #083d73;
+}
+
+.wui-btn-primary:hover {
+    background: var(--wui-accent-hover);
+}
+
+.wui-btn-success {
+    background: var(--wui-green);
+    color: #fff;
+    border-color: #0b5f0b;
+    border-bottom-color: #084408;
+}
+
+.wui-btn-success:hover {
+    background: var(--wui-green-hover);
+}
+
+.wui-btn-danger {
+    background: var(--wui-danger);
+    color: #fff;
+    border-color: #9e2215;
+    border-bottom-color: #77190f;
+}
+
+.wui-btn-danger:hover {
+    background: var(--wui-danger-hover);
+}
+
+.wui-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.wui-toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 3000;
+    pointer-events: none;
+}
+
+.wui-toast {
+    background: rgba(32, 32, 32, 0.94);
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 7px;
+    font-size: 13.5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    border-left: 4px solid #3ea6ff;
+    animation: wuiSlideUp 0.18s ease-out;
+    max-width: 340px;
+}
+
+.wui-toast.success { border-left-color: #4cc94c; }
+.wui-toast.error { border-left-color: #ff5b5b; }
+.wui-toast.warning { border-left-color: #ffb900; }
+
+/* Dark mica variant cho overlay trong game */
+.wui-mica-dark {
+    background: rgba(24, 28, 34, 0.84);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    color: #f4f7fb;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes wuiFlyout {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes wuiFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes wuiScaleIn {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes wuiSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}

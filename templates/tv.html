@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Màn chiếu TV • Hành Động Bảo Vệ Môi Trường</title>
+    <link rel="stylesheet" href="/static/css/wui-base.css" />
+    <link rel="stylesheet" href="/static/css/wui-custom.css" />
+    <style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a141c; }
+        #tv-world { position: fixed; inset: 0; z-index: 1; }
+        #tv-hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; padding: 18px; }
+
+        .minimap-box {
+            position: absolute; top: 18px; left: 18px; padding: 10px; text-align: center;
+        }
+        #tv-minimap {
+            width: 190px; height: 190px; border-radius: 8px;
+            border: 2px solid rgba(126,249,169,0.55); background: #3f4f2f; display: block;
+        }
+
+        .tv-header {
+            position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+            padding: 12px 32px; text-align: center;
+        }
+        .tv-timer { font-size: 46px; font-weight: 800; color: #fff; line-height: 1; letter-spacing: 2px; }
+        .tv-phase { font-size: 15px; color: #7ef9a9; margin-top: 4px; }
+
+        .tv-stats {
+            position: absolute; bottom: 18px; left: 18px; display: flex; gap: 12px;
+        }
+        .stat-pill { padding: 12px 18px; min-width: 138px; }
+        .stat-pill .label { font-size: 12px; color: #cbd5e1; }
+        .stat-pill .val { font-size: 26px; font-weight: 800; color: #7ef9a9; }
+
+        .tv-lb {
+            position: absolute; top: 18px; right: 18px; width: 310px; max-height: calc(100vh - 36px);
+            overflow: hidden; padding: 14px 16px;
+        }
+        .tv-lb h3 { margin: 0 0 10px; font-size: 18px; color: #ffd95e; }
+        .lb-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 9px 10px; margin-bottom: 6px; border-radius: 8px;
+            background: rgba(255,255,255,0.08); font-size: 15px;
+        }
+        .lb-row.top1 { background: linear-gradient(90deg, rgba(250,204,21,0.35), rgba(255,255,255,0.08)); border: 1px solid rgba(250,204,21,0.6); }
+        .lb-row.top2 { background: rgba(203,213,225,0.22); }
+        .lb-row.top3 { background: rgba(217,119,6,0.22); }
+    </style>
+</head>
+<body>
+    <div id="tv-world"></div>
+
+    <div id="tv-hud">
+        <!-- Map nhỏ toàn cảnh rừng góc trên cùng bên trái -->
+        <div class="minimap-box wui-mica-dark">
+            <div style="font-size:12px;color:#7ef9a9;margin-bottom:6px;font-weight:700;">🗺 BẢN ĐỒ RỪNG LIVE</div>
+            <canvas id="tv-minimap" width="200" height="200"></canvas>
+        </div>
+
+        <!-- Đồng hồ -->
+        <div class="tv-header wui-mica-dark">
+            <div class="tv-timer" id="tv-timer">05:00</div>
+            <div class="tv-phase" id="tv-phase">Đang chờ Admin bắt đầu</div>
+        </div>
+
+        <!-- Thống kê -->
+        <div class="tv-stats">
+            <div class="stat-pill wui-mica-dark">
+                <div class="label">🌳 CÂY ĐÃ LỚN</div>
+                <div class="val" id="stat-trees">0</div>
+            </div>
+            <div class="stat-pill wui-mica-dark">
+                <div class="label">🌱 MẦM ĐANG LỚN</div>
+                <div class="val" id="stat-saplings" style="color:#bef264;">0</div>
+            </div>
+            <div class="stat-pill wui-mica-dark">
+                <div class="label">👥 NGƯỜI CHƠI</div>
+                <div class="val" id="stat-players" style="color:#7dd3fc;">0</div>
+            </div>
+            <div class="stat-pill wui-mica-dark">
+                <div class="label">🌍 ĐỘ PHỦ XANH</div>
+                <div class="val" id="stat-green">0%</div>
+            </div>
+        </div>
+
+        <!-- Bảng xếp hạng -->
+        <div class="tv-lb wui-mica-dark">
+            <h3>🏆 BẢNG XẾP HẠNG TRỰC TIẾP</h3>
+            <div id="tv-lb-list"><div style="color:#cbd5e1;font-size:14px;">Chưa có học sinh vào phòng...</div></div>
+        </div>
+    </div>
+
+    <!-- End Game Result Modal on TV -->
+    <div id="tv-end-modal" style="position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;background:rgba(6,16,24,0.72);backdrop-filter:blur(10px);padding:24px;">
+        <div class="wui-mica-dark" style="width:min(760px,94vw);padding:30px 34px;text-align:center;border:2px solid rgba(250,204,21,0.65);">
+            <div style="font-size:15px;color:#7ef9a9;letter-spacing:1.5px;margin-bottom:6px;">HÀNH ĐỘNG BẢO VỆ MÔI TRƯỜNG</div>
+            <h1 style="margin:0 0 8px;font-size:40px;color:#ffd95e;">🏆 KẾT THÚC CUỘC THI!</h1>
+            <div id="tv-end-summary" style="font-size:16px;color:#e2e8f0;margin-bottom:18px;"></div>
+            <div id="tv-end-podium" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px;"></div>
+            <div id="tv-end-rest" style="text-align:left;max-height:200px;overflow:auto;"></div>
+        </div>
+    </div>
+
+    <script src="/static/vendor/three.min.js"></script>
+    <script src="/static/vendor/socket.io.min.js"></script>
+    <script src="/static/js/wui.js"></script>
+    <script src="/static/js/mc-world.js"></script>
+    <script>
+        (async function () {
+            const { audioUrls } = await WUI.preloadAllAssets();
+            const socket = io();
+
+            // 3D Live World Overview
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x8ecae6);
+            scene.fog = new THREE.Fog(0x8ecae6, 36, 96);
+            const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 180);
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            document.getElementById("tv-world").appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+            const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+            sun.position.set(22, 42, 20);
+            scene.add(sun);
+
+            MCWorld.buildGroundWorld(scene, 44);
+            const motherNpc = MCWorld.createMinecraftCharacter("/static/assets/SKIN MODEL.png", { slim: true, scale: 1.25 });
+            motherNpc.position.set(0, 0.25, 0);
+            const tag = MCWorld.createNameTag("Mẹ Thiên Nhiên", "#7ef9a9", "rgba(8,48,28,0.85)");
+            tag.position.set(0, 3.0, 0);
+            motherNpc.add(tag);
+            scene.add(motherNpc);
+
+            const treeMeshes = new Map();
+            const playersMap = new Map();
+            let currentState = { phase: "waiting", remaining_sec: 300, trees: [], leaderboard: [], stats: { total_trees: 0, total_saplings: 0, green_percent: 0 } };
+            let introActive = false;
+
+            function syncTree(tree) {
+                const ex = treeMeshes.get(tree.key);
+                if (ex && ex.stage === tree.stage) return;
+                if (ex) scene.remove(ex.mesh);
+                const mesh = tree.stage === 2 ? MCWorld.createOakTreeMesh(1.0) : MCWorld.createSaplingMesh();
+                mesh.position.set(tree.x, 0, tree.z);
+                scene.add(mesh);
+                treeMeshes.set(tree.key, { stage: tree.stage, mesh });
+            }
+
+            function syncAllTrees(list) {
+                const keep = new Set(list.map((t) => t.key));
+                for (const [k, v] of treeMeshes.entries()) {
+                    if (!keep.has(k)) { scene.remove(v.mesh); treeMeshes.delete(k); }
+                }
+                list.forEach(syncTree);
+            }
+
+            function ensurePlayer(p) {
+                let entry = playersMap.get(p.sid);
+                if (!entry) {
+                    const skinUrl = p.gender === "alex" ? "/static/assets/alex.png" : "/static/assets/steve.png";
+                    const mesh = MCWorld.createMinecraftCharacter(skinUrl, { slim: p.gender === "alex", scale: 1.0 });
+                    const ptag = MCWorld.createNameTag(p.name, "#fff");
+                    ptag.position.set(0, 2.35, 0);
+                    mesh.add(ptag);
+                    scene.add(mesh);
+                    entry = { mesh, x: p.x, z: p.z, yaw: p.yaw || 0 };
+                    playersMap.set(p.sid, entry);
+                }
+                entry.x = p.x; entry.z = p.z; entry.yaw = p.yaw || 0;
+            }
+
+            function renderUI() {
+                document.getElementById("tv-timer").textContent = WUI.formatTime(currentState.remaining_sec);
+                const phaseMap = {
+                    waiting: "Đang chờ Admin bắt đầu",
+                    intro: "Đang chiếu phim mở đầu...",
+                    playing: "🌱 ĐANG THI ĐUA TRỒNG RỪNG!",
+                    paused: "⏸ Tạm dừng",
+                    ended: "🏁 Đã kết thúc!"
+                };
+                document.getElementById("tv-phase").textContent = phaseMap[currentState.phase] || currentState.phase;
+                document.getElementById("stat-trees").textContent = currentState.stats?.total_trees || 0;
+                document.getElementById("stat-saplings").textContent = currentState.stats?.total_saplings || 0;
+                document.getElementById("stat-players").textContent = currentState.player_count || 0;
+                document.getElementById("stat-green").textContent = (currentState.stats?.green_percent || 0) + "%";
+
+                const lbEl = document.getElementById("tv-lb-list");
+                const lb = currentState.leaderboard || [];
+                if (!lb.length) {
+                    lbEl.innerHTML = `<div style="color:#cbd5e1;font-size:14px;">Chưa có học sinh vào phòng...</div>`;
+                } else {
+                    const medals = ["🥇", "🥈", "🥉"];
+                    lbEl.innerHTML = lb.slice(0, 10).map((p, i) => `
+                        <div class="lb-row ${i < 3 ? 'top' + (i + 1) : ''}">
+                            <span><b>${medals[i] || '#' + (i + 1)}</b> ${p.name}</span>
+                            <span style="color:#7ef9a9;font-weight:700;">${p.trees_grown} cây</span>
+                        </div>
+                    `).join("");
+                }
+
+                // Hiển thị thông báo kết thúc & Vinh danh ngay trên TV
+                const endModal = document.getElementById("tv-end-modal");
+                if (currentState.phase === "ended") {
+                    endModal.style.display = "flex";
+                    document.getElementById("tv-end-summary").textContent =
+                        `Tổng cộng đã hồi sinh ${currentState.stats?.total_trees || 0} cây sồi trưởng thành (${currentState.stats?.green_percent || 0}% độ phủ xanh).`;
+                    const top3 = lb.slice(0, 3);
+                    const medals = ["🥇 HẠNG 1", "🥈 HẠNG 2", "🥉 HẠNG 3"];
+                    const colors = ["#facc15", "#e2e8f0", "#fb923c"];
+                    document.getElementById("tv-end-podium").innerHTML = top3.map((p, i) => `
+                        <div style="background:rgba(255,255,255,0.1);border:1.5px solid ${colors[i]};border-radius:10px;padding:14px;">
+                            <div style="color:${colors[i]};font-size:13px;font-weight:700;">${medals[i]}</div>
+                            <div style="font-size:20px;font-weight:700;margin:6px 0;">${p.name}</div>
+                            <div style="color:#7ef9a9;font-size:16px;font-weight:700;">${p.trees_grown} cây lớn</div>
+                        </div>
+                    `).join("") || `<div style="grid-column:1/-1;color:#cbd5e1;">Chưa có người chơi ghi điểm</div>`;
+                    document.getElementById("tv-end-rest").innerHTML = lb.slice(3, 10).map((p) => `
+                        <div style="display:flex;justify-content:space-between;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,0.12);font-size:15px;">
+                            <span><b>#${p.rank}</b> ${p.name}</span>
+                            <span style="color:#7ef9a9;font-weight:700;">${p.trees_grown} cây</span>
+                        </div>
+                    `).join("");
+                } else {
+                    endModal.style.display = "none";
+                }
+            }
+
+            const mini = document.getElementById("tv-minimap");
+            const mctx = mini.getContext("2d");
+            function drawMinimap() {
+                mctx.fillStyle = "#485935";
+                mctx.fillRect(0, 0, 200, 200);
+                const s = 200 / 44;
+                for (const t of currentState.trees || []) {
+                    mctx.fillStyle = t.stage === 2 ? "#16a34a" : "#bef264";
+                    const sz = t.stage === 2 ? 6 : 3.5;
+                    mctx.fillRect((t.x + 22) * s - sz / 2, (t.z + 22) * s - sz / 2, sz, sz);
+                }
+                mctx.fillStyle = "#38bdf8";
+                mctx.beginPath(); mctx.arc(100, 100, 5.5, 0, Math.PI * 2); mctx.fill();
+                mctx.fillStyle = "#facc15";
+                for (const p of playersMap.values()) {
+                    mctx.beginPath(); mctx.arc((p.x + 22) * s, (p.z + 22) * s, 4, 0, Math.PI * 2); mctx.fill();
+                }
+            }
+
+            socket.on("state_update", (snap) => {
+                currentState = snap;
+                syncAllTrees(snap.trees || []);
+                const alive = new Set((snap.leaderboard || []).map((p) => p.sid));
+                for (const [sid, e] of playersMap.entries()) {
+                    if (!alive.has(sid)) { scene.remove(e.mesh); playersMap.delete(sid); }
+                }
+                (snap.leaderboard || []).forEach(ensurePlayer);
+                renderUI();
+            });
+
+            socket.on("timer_tick", (t) => {
+                currentState.phase = t.phase;
+                currentState.remaining_sec = t.remaining_sec;
+                renderUI();
+            });
+
+            socket.on("player_moved", (p) => ensurePlayer(p));
+            socket.on("tree_updated", (data) => {
+                syncTree(data.tree);
+                currentState.stats = data.stats;
+                currentState.leaderboard = data.leaderboard;
+                const idx = (currentState.trees || []).findIndex((t) => t.key === data.tree.key);
+                if (idx >= 0) currentState.trees[idx] = data.tree;
+                else (currentState.trees = currentState.trees || []).push(data.tree);
+                renderUI();
+            });
+
+            socket.on("play_intro", () => {
+                if (introActive) return;
+                introActive = true;
+                MCWorld.playIntroCutscene({
+                    audioUrls,
+                    onComplete: () => {
+                        introActive = false;
+                        socket.emit("intro_finished_by_client");
+                    }
+                });
+            });
+
+            function loop(now) {
+                requestAnimationFrame(loop);
+                const ang = now * 0.00018;
+                camera.position.set(Math.sin(ang) * 28, 17 + Math.sin(now * 0.0004) * 2, Math.cos(ang) * 28);
+                camera.lookAt(0, 1.5, 0);
+                for (const p of playersMap.values()) {
+                    p.mesh.position.x += (p.x - p.mesh.position.x) * 0.2;
+                    p.mesh.position.z += (p.z - p.mesh.position.z) * 0.2;
+                    p.mesh.rotation.y = p.yaw + Math.PI;
+                }
+                drawMinimap();
+                renderer.render(scene, camera);
+            }
+            requestAnimationFrame(loop);
+
+            window.addEventListener("resize", () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        })();
+    </script>
+</body>
+</html>

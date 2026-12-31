@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Hành Động Bảo Vệ Môi Trường</title>
+    <link rel="stylesheet" href="/static/css/wui-base.css" />
+    <link rel="stylesheet" href="/static/css/wui-custom.css" />
+    <style>
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: #0e161b;
+            touch-action: none; user-select: none;
+        }
+        #game-canvas { position: fixed; inset: 0; z-index: 1; }
+
+        /* Preloader */
+        #preloader {
+            position: fixed; inset: 0; z-index: 2500;
+            background: linear-gradient(145deg, #0d261c, #0a141f);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #fff; padding: 24px; text-align: center;
+        }
+        .progress-track {
+            width: min(360px, 86vw); height: 10px;
+            background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; margin: 16px 0 8px;
+        }
+        .progress-fill {
+            height: 100%; width: 0%; background: linear-gradient(90deg, #35d07f, #4cc9f0);
+            transition: width 0.15s ease;
+        }
+
+        /* Join modal */
+        #join-screen {
+            position: fixed; inset: 0; z-index: 1800;
+            background: rgba(9, 18, 22, 0.72); backdrop-filter: blur(12px);
+            display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .join-card {
+            width: min(440px, 95vw); padding: 24px; border-radius: 14px;
+            background: rgba(252, 252, 252, 0.96); color: #1a1a1a;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.42);
+        }
+        .skin-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 18px; }
+        .skin-card {
+            border: 2px solid #d4d4d4; border-radius: 10px; padding: 12px 10px;
+            text-align: center; cursor: pointer; background: #fff; transition: all 0.15s;
+        }
+        .skin-card.active { border-color: #005fba; background: rgba(0, 95, 186, 0.08); }
+        .skin-avatar {
+            width: 56px; height: 56px; image-rendering: pixelated; margin: 0 auto 6px;
+            border-radius: 6px; border: 1px solid rgba(0,0,0,0.12); background: #dbeafe;
+            background-size: 448px 448px;
+        }
+
+        /* HUD */
+        #hud { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
+        .hud-interactive { pointer-events: auto; }
+
+        .top-left-lb {
+            position: absolute; top: 12px; left: 12px; width: 220px; padding: 10px 12px;
+        }
+        .top-left-lb h4 { margin: 0 0 6px; font-size: 13px; color: #7ef9a9; letter-spacing: 0.4px; }
+        .lb-mini-row {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 12.5px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .lb-mini-row:last-child { border-bottom: none; }
+
+        .top-center-timer {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+            padding: 7px 18px; text-align: center;
+        }
+        .timer-digits { font-size: 24px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+        .timer-phase { font-size: 11px; color: #9be7b5; }
+
+        .top-right-panel {
+            position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+        }
+        #minimap {
+            width: 116px; height: 116px; border-radius: 8px;
+            border: 2px solid rgba(255,255,255,0.35); background: rgba(20,30,22,0.85);
+        }
+        .money-pill {
+            padding: 6px 12px; font-size: 13.5px; color: #ffd95e; font-weight: 700;
+        }
+
+        /* Hotbar kiểu Minecraft PE */
+        .hotbar-wrap {
+            position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 8px; align-items: center; padding: 6px;
+            background: rgba(20,20,20,0.72); border: 2px solid rgba(255,255,255,0.28); border-radius: 8px;
+        }
+        .hotbar-slot {
+            width: 62px; height: 62px; position: relative; border-radius: 6px;
+            background: rgba(90,90,90,0.45); border: 2px solid rgba(255,255,255,0.22);
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .hotbar-slot.active {
+            border-color: #fff; background: rgba(255,255,255,0.22);
+            box-shadow: 0 0 12px rgba(255,255,255,0.35);
+        }
+        .hotbar-slot img { width: 40px; height: 40px; image-rendering: pixelated; }
+        .slot-count {
+            position: absolute; right: 5px; bottom: 2px;
+            color: #fff; font-size: 14px; font-weight: 700; text-shadow: 1px 1px 2px #000;
+        }
+        .slot-key {
+            position: absolute; left: 5px; top: 2px; color: #ddd; font-size: 10px;
+        }
+
+        /* Joystick & Mobile Buttons */
+        #joystick-zone {
+            position: absolute; bottom: 24px; left: 22px; width: 128px; height: 128px;
+            border-radius: 50%; background: rgba(255,255,255,0.12);
+            border: 2px solid rgba(255,255,255,0.28); display: flex; align-items: center; justify-content: center;
+        }
+        #joystick-knob {
+            width: 52px; height: 52px; border-radius: 50%;
+            background: rgba(255,255,255,0.62); border: 2px solid #fff;
+            transform: translate(0, 0); pointer-events: none;
+        }
+
+        .action-pad {
+            position: absolute; bottom: 26px; right: 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
+        }
+        .mc-round-btn {
+            width: 68px; height: 68px; border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.55); background: rgba(22, 130, 62, 0.78);
+            color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+        }
+        .mc-round-btn:active { transform: scale(0.92); }
+        .mc-round-btn.secondary { width: 54px; height: 54px; background: rgba(45, 55, 72, 0.78); font-size: 11px; }
+
+        #npc-prompt {
+            position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%);
+            display: none; padding: 8px 18px; background: rgba(16, 124, 16, 0.92);
+            border: 2px solid #8ff5ad; border-radius: 999px; color: #fff; font-size: 14px;
+            cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        /* Crosshair */
+        #crosshair {
+            position: absolute; left: 50%; top: 50%; width: 14px; height: 14px;
+            transform: translate(-50%, -50%); pointer-events: none; opacity: 0.65;
+        }
+        #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; }
+        #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+        #crosshair::after { top: 6px; left: 0; height: 2px; width: 14px; }
+
+        /* Quiz & Shop Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,0.52);
+            backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-card {
+            width: min(560px, 96vw); max-height: 90vh; overflow-y: auto;
+            background: #ffffff; color: #1a1a1a; border-radius: 12px;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.4); padding: 22px;
+        }
+        .quiz-opt {
+            width: 100%; text-align: left; padding: 12px 14px; margin: 7px 0;
+            border: 1.5px solid #d4d4d4; border-radius: 8px; background: #fafafa;
+            color: #1a1a1a; font-size: 14.5px; cursor: pointer; transition: all 0.12s;
+        }
+        .quiz-opt:hover { background: #eff6ff; border-color: #005fba; }
+        .quiz-opt.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+        .quiz-opt.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+        .badge {
+            display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+            background: #e0f2fe; color: #0369a1;
+        }
+        .badge.TH { background: #dcfce7; color: #15803d; }
+        .badge.VD { background: #fef3c7; color: #b45309; }
+        .badge.VDC { background: #fee2e2; color: #b91c1c; }
+
+        .shop-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px; border: 1px solid #e5e5e5; border-radius: 8px; margin-bottom: 10px; background: #fafafa;
+        }
+        .shop-item-left { display: flex; align-items: center; gap: 12px; }
+        .shop-item-left img { width: 38px; height: 38px; image-rendering: pixelated; }
+
+        @media (max-width: 640px) {
+            .top-left-lb { width: 168px; padding: 8px; font-size: 11px; }
+            #minimap { width: 88px; height: 88px; }
+            #joystick-zone { width: 112px; height: 112px; bottom: 18px; left: 14px; }
+            .hotbar-slot { width: 52px; height: 52px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Preloader -->
+    <div id="preloader">
+        <div style="font-size:28px;font-weight:700;color:#7ef9a9;">BẢO VỆ MÔI TRƯỜNG</div>
+        <div style="font-size:14px;color:#cbd5e1;margin-top:6px;">Đang tải toàn bộ tài nguyên thế giới 3D, skin & giọng AI...</div>
+        <div class="progress-track"><div class="progress-fill" id="preload-fill"></div></div>
+        <div id="preload-text" style="font-size:13px;color:#94a3b8;">0%</div>
+    </div>
+
+    <!-- Join Screen -->
+    <div id="join-screen">
+        <div class="join-card">
+            <h2 style="margin:0 0 6px;font-size:22px;color:#0f5132;">🌱 Tham gia Hành động Xanh</h2>
+            <p style="margin:0 0 14px;font-size:13px;color:#555;">Đặt tên nhân vật và chọn giới tính trước khi bước vào khu rừng.</p>
+            <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px;">Tên nhân vật</label>
+            <input id="player-name-input" class="wui-input" style="width:100%;" maxlength="18" placeholder="Ví dụ: Minh Anh 11A1" />
+
+            <label style="font-size:13px;font-weight:600;display:block;margin-top:14px;">Chọn nhân vật</label>
+            <div class="skin-picker">
+                <div class="skin-card active" data-gender="steve">
+                    <div class="skin-avatar" style="background-image:url('/static/assets/steve.png');background-position:-56px -56px;"></div>
+                    <div style="font-weight:700;font-size:14px;">Nam (Steve)</div>
+                </div>
+                <div class="skin-card" data-gender="alex">
+                    <div class="skin-avatar" style="background-image:url('/static/assets/alex.png');background-position:-56px -56px;"></div>
+                    <div style="font-weight:700;font-size:14px;">Nữ (Alex)</div>
+                </div>
+            </div>
+            <button id="btn-enter-game" class="wui-btn wui-btn-success" style="width:100%;height:42px;font-size:15px;font-weight:700;">
+                Vào thế giới 3D
+            </button>
+        </div>
+    </div>
+
+    <!-- 3D Canvas -->
+    <div id="game-canvas"></div>
+
+    <!-- Game HUD -->
+    <div id="hud">
+        <div id="crosshair"></div>
+
+        <!-- Top 3 thời gian thực -->
+        <div class="top-left-lb wui-mica-dark hud-interactive">
+            <h4>🏆 TOP 3 TRỒNG RỪNG</h4>
+            <div id="top3-list"><div style="font-size:12px;color:#94a3b8;">Đang chờ người chơi...</div></div>
+        </div>
+
+        <!-- Timer -->
+        <div class="top-center-timer wui-mica-dark">
+            <div class="timer-digits" id="hud-timer">05:00</div>
+            <div class="timer-phase" id="hud-phase">Chờ Admin bắt đầu</div>
+        </div>
+
+        <!-- Minimap & Coins -->
+        <div class="top-right-panel hud-interactive">
+            <canvas id="minimap" width="120" height="120"></canvas>
+            <div class="money-pill wui-mica-dark">🪙 <span id="hud-money">20</span> xu</div>
+            <button id="btn-toggle-sound" class="wui-btn" style="height:32px;font-size:12px;background:rgba(20,30,24,0.85);color:#7ef9a9;border-color:rgba(126,249,169,0.45);">🔊 Bật tiếng</button>
+            <button id="btn-open-npc-top" class="wui-btn wui-btn-primary" style="height:32px;font-size:12px;">🌿 Cửa hàng / Hỏi</button>
+        </div>
+
+        <!-- NPC Proximity Prompt -->
+        <button id="npc-prompt" class="hud-interactive">🌿 Liên hệ Mẹ Thiên Nhiên (E)</button>
+
+        <!-- Hotbar -->
+        <div class="hotbar-wrap hud-interactive">
+            <div class="hotbar-slot active" data-slot="0" title="Mầm cây sồi (1)">
+                <span class="slot-key">1</span>
+                <img src="/static/assets/oak_sapling.png" alt="Mầm cây" />
+                <span class="slot-count" id="count-sapling">3</span>
+            </div>
+            <div class="hotbar-slot" data-slot="1" title="Bột xương (2)">
+                <span class="slot-key">2</span>
+                <img src="/static/assets/bone_meal.png" alt="Bột xương" />
+                <span class="slot-count" id="count-bonemeal">3</span>
+            </div>
+        </div>
+
+        <!-- Mobile Joystick -->
+        <div id="joystick-zone" class="hud-interactive"><div id="joystick-knob"></div></div>
+
+        <!-- Action Buttons -->
+        <div class="action-pad hud-interactive">
+            <button id="btn-jump" class="mc-round-btn secondary">⬆️<br/>Nhảy</button>
+            <button id="btn-action" class="mc-round-btn">🌱<br/>Dùng</button>
+        </div>
+    </div>
+
+    <!-- NPC Hub Modal -->
+    <div id="npc-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <div>
+                    <h3 style="margin:0;font-size:20px;color:#0f5132;">🌿 Mẹ Thiên Nhiên</h3>
+                    <div style="font-size:12.5px;color:#666;">Trả lời câu hỏi Ngữ văn 11 để nhận xu trồng rừng!</div>
+                </div>
+                <button class="wui-btn" id="btn-close-npc">Đóng</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <button class="wui-btn wui-btn-success" id="tab-quiz" style="flex:1;">❓ Trả lời câu hỏi</button>
+                <button class="wui-btn" id="tab-shop" style="flex:1;">🛒 Cửa hàng đổi xu</button>
+            </div>
+
+            <div id="npc-quiz-pane">
+                <div style="text-align:center;padding:18px 8px;">
+                    <p style="font-size:14px;color:#444;margin:0 0 14px;">Mỗi câu hỏi đúng từ bài học <b>Nguyễn Du (SGK Ngữ văn 11)</b> sẽ nhận xu thưởng theo cấp độ (NB / TH / VD / VDC).</p>
+                    <button id="btn-get-question" class="wui-btn wui-btn-primary" style="height:40px;padding:0 24px;font-size:14.5px;">Nhận câu hỏi mới</button>
+                </div>
+            </div>
+
+            <div id="npc-shop-pane" style="display:none;">
+                <div style="margin-bottom:10px;font-size:13.5px;font-weight:700;color:#b45309;">Số xu hiện có: <span id="shop-money">20</span> xu</div>
+                <div class="shop-row">
+                    <div class="shop-item-left">
+                        <img src="/static/assets/oak_sapling.png" />
+                        <div>
+                            <div style="font-weight:700;">Mầm cây sồi (x1)</div>
+                            <div style="font-size:12px;color:#666;">Giá: <span id="price-sapling">10</span> xu</div>
+                        </div>
+                    </div>
+                    <button class="wui-btn wui-btn-success" data-buy="sapling">Mua</button>
+                </div>
+                <div class="shop-row">
+                    <div class="shop-item-left">
+                        <img src="/static/assets/bone_meal.png" />
+                        <div>
+                            <div style="font-weight:700;">Bột xương (x1)</div>
+                            <div style="font-size:12px;color:#666;">Giá: <span id="price-bonemeal">10</span> xu</div>
+                        </div>
+                    </div>
+                    <button class="wui-btn wui-btn-success" data-buy="bone_meal">Mua</button>
+                </div>
+                <div class="shop-row">
+                    <div class="shop-item-left">
+                        <img src="/static/assets/oak_sapling.png" />
+                        <div>
+                            <div style="font-weight:700;">Combo (1 Mầm + 1 Bột xương)</div>
+                            <div style="font-size:12px;color:#666;">Giá: <span id="price-bundle">20</span> xu</div>
+                        </div>
+                    </div>
+                    <button class="wui-btn wui-btn-primary" data-buy="bundle">Mua Combo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Private Quiz Question Modal -->
+    <div id="question-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                <span class="badge" id="q-level-badge">NB</span>
+                <span style="font-size:13px;font-weight:700;color:#15803d;">Thưởng: +<span id="q-reward">20</span> xu</span>
+            </div>
+            <div style="font-size:12px;color:#666;margin-bottom:6px;" id="q-topic">Chủ đề</div>
+            <h3 style="margin:0 0 12px;font-size:17px;line-height:1.45;" id="q-text">Nội dung câu hỏi</h3>
+            <div id="q-options"></div>
+            <div id="q-feedback" style="display:none;margin-top:12px;padding:12px;border-radius:8px;font-size:13.5px;line-height:1.45;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+                <button id="btn-close-q" class="wui-btn">Đóng</button>
+                <button id="btn-next-q" class="wui-btn wui-btn-primary" style="display:none;">Câu tiếp theo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- End Game Result Modal -->
+    <div id="end-modal" class="modal-overlay">
+        <div class="modal-card" style="text-align:center;">
+            <h2 style="margin:0 0 6px;color:#0f5132;">🏆 Kết thúc Trồng rừng!</h2>
+            <p style="margin:0 0 14px;font-size:13.5px;color:#555;">Bảng xếp hạng chung cuộc</p>
+            <div id="end-leaderboard" style="text-align:left;margin-bottom:16px;"></div>
+            <button id="btn-close-end" class="wui-btn wui-btn-primary">Đóng</button>
+        </div>
+    </div>
+
+    <script src="/static/vendor/three.min.js"></script>
+    <script src="/static/vendor/socket.io.min.js"></script>
+    <script src="/static/js/wui.js"></script>
+    <script src="/static/js/mc-world.js"></script>
+    <script>
+        (async function () {
+            const preloadFill = document.getElementById("preload-fill");
+            const preloadText = document.getElementById("preload-text");
+            const { audioUrls } = await WUI.preloadAllAssets((pct, done, total) => {
+                preloadFill.style.width = pct + "%";
+                preloadText.textContent = `${pct}% (${done}/${total})`;
+            });
+            document.getElementById("preloader").style.display = "none";
+            document.getElementById("join-screen").style.display = "flex";
+
+            let chosenGender = "steve";
+            document.querySelectorAll(".skin-card").forEach((card) => {
+                card.addEventListener("click", () => {
+                    document.querySelectorAll(".skin-card").forEach((c) => c.classList.remove("active"));
+                    card.classList.add("active");
+                    chosenGender = card.dataset.gender;
+                });
+            });
+
+            const socket = io();
+            const sfx = MCWorld.createSFX();
+            let myState = { money: 20, saplings: 3, bone_meals: 3, trees_grown: 0, x: 5, z: 5 };
+            let publicState = { phase: "waiting", remaining_sec: 300, top3: [], leaderboard: [], trees: [], sapling_cost: 10, bone_meal_cost: 10 };
+            let selectedSlot = 0; // 0: sapling, 1: bone_meal
+            let joined = false;
+            let introActive = false;
+
+            // --- THREE.JS WORLD ---
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x8ecae6);
+            scene.fog = new THREE.Fog(0x8ecae6, 26, 75);
+            const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 140);
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            document.getElementById("game-canvas").appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+            const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+            sun.position.set(20, 36, 18);
+            scene.add(sun);
+
+            MCWorld.buildGroundWorld(scene, 44);
+
+            // NPC Mẹ Thiên Nhiên ở trung tâm
+            const motherNpc = MCWorld.createMinecraftCharacter("/static/assets/SKIN MODEL.png", { slim: true, scale: 1.15 });
+            motherNpc.position.set(0, 0.25, 0);
+            const npcTag = MCWorld.createNameTag("Mẹ Thiên Nhiên", "#7ef9a9", "rgba(8,48,28,0.82)");
+            npcTag.position.set(0, 2.75, 0);
+            motherNpc.add(npcTag);
+            scene.add(motherNpc);
+
+            const treeMeshes = new Map(); // key -> {stage, mesh}
+            const otherPlayers = new Map(); // sid -> {mesh, x, z, yaw, name}
+
+            function syncTree(tree) {
+                const existing = treeMeshes.get(tree.key);
+                if (existing && existing.stage === tree.stage) return;
+                if (existing) scene.remove(existing.mesh);
+                const mesh = tree.stage === 2 ? MCWorld.createOakTreeMesh(1.0) : MCWorld.createSaplingMesh();
+                mesh.position.set(tree.x, 0, tree.z);
+                scene.add(mesh);
+                treeMeshes.set(tree.key, { stage: tree.stage, mesh });
+            }
+
+            function syncAllTrees(list) {
+                const keep = new Set(list.map((t) => t.key));
+                for (const [k, v] of treeMeshes.entries()) {
+                    if (!keep.has(k)) { scene.remove(v.mesh); treeMeshes.delete(k); }
+                }
+                list.forEach(syncTree);
+            }
+
+            function ensureOtherPlayer(p) {
+                if (p.sid === socket.id) return null;
+                let entry = otherPlayers.get(p.sid);
+                if (!entry) {
+                    const skinUrl = p.gender === "alex" ? "/static/assets/alex.png" : "/static/assets/steve.png";
+                    const mesh = MCWorld.createMinecraftCharacter(skinUrl, { slim: p.gender === "alex", scale: 1.0 });
+                    const tag = MCWorld.createNameTag(p.name, "#fff");
+                    tag.position.set(0, 2.35, 0);
+                    mesh.add(tag);
+                    scene.add(mesh);
+                    entry = { mesh, x: p.x, z: p.z, yaw: p.yaw || 0, name: p.name };
+                    otherPlayers.set(p.sid, entry);
+                }
+                entry.x = p.x; entry.z = p.z; entry.yaw = p.yaw || 0;
+                return entry;
+            }
+
+            // Player local movement state
+            let px = 5, py = 0, pz = 6, vy = 0, yaw = Math.PI, pitch = -0.1;
+            const keys = {};
+            let joyVec = { x: 0, y: 0 };
+            let lastEmitMove = 0;
+
+            // Hotbar switch
+            function setSlot(s) {
+                selectedSlot = s;
+                document.querySelectorAll(".hotbar-slot").forEach((el) => {
+                    el.classList.toggle("active", Number(el.dataset.slot) === s);
+                });
+            }
+            document.querySelectorAll(".hotbar-slot").forEach((el) => {
+                el.addEventListener("click", () => setSlot(Number(el.dataset.slot)));
+            });
+
+            // Keyboard
+            window.addEventListener("keydown", (e) => {
+                if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+                keys[e.code] = true;
+                if (e.code === "Digit1") setSlot(0);
+                if (e.code === "Digit2") setSlot(1);
+                if (e.code === "Space" && py <= 0.01) vy = 6.2;
+                if (e.code === "KeyE" && joined && nearNPC()) openNpcModal("quiz");
+            });
+            window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+            // Look camera drag (touch or mouse)
+            let lookTouchId = null;
+            let lastLookX = 0, lastLookY = 0;
+            let mouseDragging = false;
+            const canvasEl = renderer.domElement;
+            canvasEl.addEventListener("mousedown", (e) => { mouseDragging = true; lastLookX = e.clientX; lastLookY = e.clientY; });
+            window.addEventListener("mouseup", () => { mouseDragging = false; });
+            window.addEventListener("mousemove", (e) => {
+                if (!mouseDragging || !joined) return;
+                yaw -= (e.clientX - lastLookX) * 0.0055;
+                pitch = Math.max(-0.85, Math.min(0.65, pitch - (e.clientY - lastLookY) * 0.0045));
+                lastLookX = e.clientX; lastLookY = e.clientY;
+            });
+            canvasEl.addEventListener("touchstart", (e) => {
+                if (!joined) return;
+                const t = e.changedTouches[0];
+                lookTouchId = t.identifier;
+                lastLookX = t.clientX; lastLookY = t.clientY;
+            }, { passive: true });
+            canvasEl.addEventListener("touchmove", (e) => {
+                for (const t of e.changedTouches) {
+                    if (t.identifier === lookTouchId) {
+                        yaw -= (t.clientX - lastLookX) * 0.0065;
+                        pitch = Math.max(-0.85, Math.min(0.65, pitch - (t.clientY - lastLookY) * 0.005));
+                        lastLookX = t.clientX; lastLookY = t.clientY;
+                    }
+                }
+            }, { passive: true });
+            canvasEl.addEventListener("touchend", (e) => {
+                for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null;
+            });
+
+            // Joystick chống kẹt (theo dõi riêng pointer/touchId + reset trên blur/cancel/up)
+            const joyZone = document.getElementById("joystick-zone");
+            const joyKnob = document.getElementById("joystick-knob");
+            let joyPointerId = null;
+            function updateJoy(clientX, clientY) {
+                const r = joyZone.getBoundingClientRect();
+                const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                const maxR = r.width * 0.36;
+                let dx = clientX - cx, dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                const nx = dx / maxR, ny = dy / maxR;
+                joyVec.x = Math.abs(nx) < 0.08 ? 0 : nx;
+                joyVec.y = Math.abs(ny) < 0.08 ? 0 : ny;
+            }
+            function resetJoy() {
+                joyPointerId = null;
+                joyVec.x = 0; joyVec.y = 0;
+                joyKnob.style.transform = "translate(0px, 0px)";
+            }
+            joyZone.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                joyPointerId = e.pointerId;
+                try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+                updateJoy(e.clientX, e.clientY);
+            });
+            joyZone.addEventListener("pointermove", (e) => {
+                if (joyPointerId !== e.pointerId) return;
+                e.preventDefault();
+                updateJoy(e.clientX, e.clientY);
+            });
+            joyZone.addEventListener("pointerup", (e) => { if (joyPointerId === e.pointerId) resetJoy(); });
+            joyZone.addEventListener("pointercancel", (e) => { if (joyPointerId === e.pointerId) resetJoy(); });
+            window.addEventListener("pointerup", (e) => { if (joyPointerId === e.pointerId) resetJoy(); });
+            window.addEventListener("pointercancel", resetJoy);
+            window.addEventListener("blur", resetJoy);
+            document.addEventListener("visibilitychange", resetJoy);
+
+            function nearNPC() { return Math.hypot(px, pz) < 4.4; }
+
+            // Action button: Plant sapling or Use bone meal
+            function doAction() {
+                if (!joined) return;
+                const targetX = Math.round(px - Math.sin(yaw) * 2.1);
+                const targetZ = Math.round(pz - Math.cos(yaw) * 2.1);
+                if (selectedSlot === 0) {
+                    socket.emit("plant_sapling", { x: targetX, z: targetZ });
+                } else {
+                    socket.emit("use_bone_meal", { x: targetX, z: targetZ });
+                }
+            }
+            document.getElementById("btn-action").addEventListener("click", doAction);
+            document.getElementById("btn-jump").addEventListener("click", () => { if (py <= 0.01) vy = 6.2; });
+            document.getElementById("npc-prompt").addEventListener("click", () => openNpcModal("quiz"));
+            document.getElementById("btn-open-npc-top").addEventListener("click", () => openNpcModal("shop"));
+
+            // Nút bật / tắt tiếng cho điện thoại
+            window.__GAME_MUTED__ = false;
+            const soundBtn = document.getElementById("btn-toggle-sound");
+            function refreshSoundBtn() {
+                soundBtn.textContent = window.__GAME_MUTED__ ? "🔇 Tắt tiếng" : "🔊 Bật tiếng";
+                soundBtn.style.color = window.__GAME_MUTED__ ? "#fca5a5" : "#7ef9a9";
+            }
+            refreshSoundBtn();
+            soundBtn.addEventListener("click", () => {
+                window.__GAME_MUTED__ = !window.__GAME_MUTED__;
+                refreshSoundBtn();
+                WUI.toast(window.__GAME_MUTED__ ? "Đã tắt âm thanh." : "Đã bật âm thanh!", "info", 1600);
+            });
+
+            // Join button (đồng thời mở khóa audio trên điện thoại)
+            document.getElementById("btn-enter-game").addEventListener("click", () => {
+                try {
+                    const ac = new (window.AudioContext || window.webkitAudioContext)();
+                    ac.resume().catch(() => {});
+                } catch (e) {}
+                const name = document.getElementById("player-name-input").value.trim() || "Học sinh";
+                socket.emit("register_player", { name, gender: chosenGender });
+            });
+
+            // HUD Updates
+            function updateHUD() {
+                document.getElementById("hud-money").textContent = myState.money;
+                document.getElementById("shop-money").textContent = myState.money;
+                document.getElementById("count-sapling").textContent = myState.saplings;
+                document.getElementById("count-bonemeal").textContent = myState.bone_meals;
+                document.getElementById("hud-timer").textContent = WUI.formatTime(publicState.remaining_sec);
+                const phaseMap = {
+                    waiting: "Chờ Admin bắt đầu",
+                    intro: "Đang chiếu phim mở đầu...",
+                    playing: "Đang trồng rừng!",
+                    paused: "Đang tạm dừng",
+                    ended: "Đã kết thúc"
+                };
+                document.getElementById("hud-phase").textContent = phaseMap[publicState.phase] || publicState.phase;
+                document.getElementById("price-sapling").textContent = publicState.sapling_cost;
+                document.getElementById("price-bonemeal").textContent = publicState.bone_meal_cost;
+                document.getElementById("price-bundle").textContent = publicState.sapling_cost + publicState.bone_meal_cost;
+
+                const top3 = publicState.top3 || [];
+                const topEl = document.getElementById("top3-list");
+                if (!top3.length) {
+                    topEl.innerHTML = `<div style="font-size:12px;color:#94a3b8;">Chưa có dữ liệu</div>`;
+                } else {
+                    const medals = ["🥇", "🥈", "🥉"];
+                    topEl.innerHTML = top3.map((p, i) => `
+                        <div class="lb-mini-row">
+                            <span>${medals[i] || i+1} ${p.name}</span>
+                            <span style="color:#7ef9a9;font-weight:700;">${p.trees_grown} cây</span>
+                        </div>
+                    `).join("");
+                }
+            }
+
+            // Minimap render
+            const miniCanvas = document.getElementById("minimap");
+            const miniCtx = miniCanvas.getContext("2d");
+            function drawMinimap() {
+                const w = miniCanvas.width, h = miniCanvas.height;
+                miniCtx.fillStyle = "#485935";
+                miniCtx.fillRect(0, 0, w, h);
+                const scale = w / 44;
+                const toX = (x) => (x + 22) * scale;
+                const toY = (z) => (z + 22) * scale;
+
+                // Cây
+                for (const t of publicState.trees || []) {
+                    miniCtx.fillStyle = t.stage === 2 ? "#16a34a" : "#bef264";
+                    const sz = t.stage === 2 ? 4 : 2.5;
+                    miniCtx.fillRect(toX(t.x) - sz / 2, toY(t.z) - sz / 2, sz, sz);
+                }
+                // NPC Mẹ Thiên Nhiên
+                miniCtx.fillStyle = "#38bdf8";
+                miniCtx.beginPath(); miniCtx.arc(toX(0), toY(0), 4, 0, Math.PI * 2); miniCtx.fill();
+                // Người chơi khác
+                miniCtx.fillStyle = "#facc15";
+                for (const op of otherPlayers.values()) {
+                    miniCtx.beginPath(); miniCtx.arc(toX(op.x), toY(op.z), 2.5, 0, Math.PI * 2); miniCtx.fill();
+                }
+                // Bản thân
+                miniCtx.fillStyle = "#ffffff";
+                miniCtx.beginPath(); miniCtx.arc(toX(px), toY(pz), 3.6, 0, Math.PI * 2); miniCtx.fill();
+            }
+
+            // NPC & Quiz Modals
+            const npcModal = document.getElementById("npc-modal");
+            const qModal = document.getElementById("question-modal");
+            function openNpcModal(tab = "quiz") {
+                npcModal.classList.add("open");
+                switchNpcTab(tab);
+            }
+            function switchNpcTab(tab) {
+                document.getElementById("npc-quiz-pane").style.display = tab === "quiz" ? "block" : "none";
+                document.getElementById("npc-shop-pane").style.display = tab === "shop" ? "block" : "none";
+                document.getElementById("tab-quiz").className = "wui-btn" + (tab === "quiz" ? " wui-btn-success" : "");
+                document.getElementById("tab-shop").className = "wui-btn" + (tab === "shop" ? " wui-btn-primary" : "");
+            }
+            document.getElementById("btn-close-npc").addEventListener("click", () => npcModal.classList.remove("open"));
+            document.getElementById("tab-quiz").addEventListener("click", () => switchNpcTab("quiz"));
+            document.getElementById("tab-shop").addEventListener("click", () => switchNpcTab("shop"));
+            document.getElementById("btn-get-question").addEventListener("click", () => socket.emit("request_question"));
+            document.getElementById("btn-close-q").addEventListener("click", () => qModal.classList.remove("open"));
+            document.getElementById("btn-next-q").addEventListener("click", () => socket.emit("request_question"));
+            document.getElementById("btn-close-end").addEventListener("click", () => document.getElementById("end-modal").classList.remove("open"));
+
+            document.querySelectorAll("[data-buy]").forEach((btn) => {
+                btn.addEventListener("click", () => socket.emit("buy_item", { item: btn.dataset.buy, qty: 1 }));
+            });
+
+            // Socket events
+            socket.on("player_joined", ({ player, state }) => {
+                joined = true;
+                myState = player;
+                px = player.x; pz = player.z;
+                yaw = Math.atan2(px, pz);
+                pitch = -0.08;
+                camera.rotation.order = "YXZ";
+                camera.rotation.set(pitch, yaw, 0);
+                publicState = state;
+                syncAllTrees(state.trees || []);
+                document.getElementById("join-screen").style.display = "none";
+                document.getElementById("hud").style.display = "block";
+                updateHUD();
+                WUI.toast(`Chào mừng ${player.name} tham gia Hành động Bảo vệ môi trường!`, "success");
+            });
+
+            socket.on("player_sync", ({ player }) => { myState = player; updateHUD(); });
+            socket.on("shop_result", ({ message, player }) => { myState = player; updateHUD(); WUI.toast(message, "success"); });
+            socket.on("action_error", ({ message }) => WUI.toast(message, "warning"));
+
+            socket.on("state_update", (snap) => {
+                publicState = snap;
+                syncAllTrees(snap.trees || []);
+                const alive = new Set((snap.leaderboard || []).map((p) => p.sid));
+                for (const [sid, entry] of otherPlayers.entries()) {
+                    if (!alive.has(sid)) { scene.remove(entry.mesh); otherPlayers.delete(sid); }
+                }
+                (snap.leaderboard || []).forEach(ensureOtherPlayer);
+                updateHUD();
+
+                if (snap.phase === "ended" && joined) {
+                    const el = document.getElementById("end-leaderboard");
+                    el.innerHTML = (snap.leaderboard || []).slice(0, 10).map((p) => `
+                        <div style="display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #eee;">
+                            <b>#${p.rank} ${p.name}</b>
+                            <span style="color:#15803d;font-weight:700;">${p.trees_grown} cây lớn</span>
+                        </div>
+                    `).join("");
+                    document.getElementById("end-modal").classList.add("open");
+                }
+            });
+
+            socket.on("timer_tick", (t) => {
+                publicState.phase = t.phase;
+                publicState.remaining_sec = t.remaining_sec;
+                updateHUD();
+            });
+
+            socket.on("player_moved", (p) => { ensureOtherPlayer(p); });
+
+            socket.on("tree_updated", (data) => {
+                syncTree(data.tree);
+                if (data.stats) publicState.stats = data.stats;
+                if (data.top3) publicState.top3 = data.top3;
+                if (data.leaderboard) publicState.leaderboard = data.leaderboard;
+                const idx = (publicState.trees || []).findIndex((t) => t.key === data.tree.key);
+                if (idx >= 0) publicState.trees[idx] = data.tree;
+                else (publicState.trees = publicState.trees || []).push(data.tree);
+                if (data.bonus_effect) sfx.growChime(); else sfx.plantPop();
+                updateHUD();
+            });
+
+            socket.on("question_prompt", (q) => {
+                npcModal.classList.remove("open");
+                qModal.classList.add("open");
+                const badge = document.getElementById("q-level-badge");
+                badge.textContent = q.level;
+                badge.className = "badge " + q.level;
+                document.getElementById("q-reward").textContent = q.reward;
+                document.getElementById("q-topic").textContent = q.topic;
+                document.getElementById("q-text").textContent = q.question;
+                document.getElementById("q-feedback").style.display = "none";
+                document.getElementById("btn-next-q").style.display = "none";
+
+                const optsEl = document.getElementById("q-options");
+                optsEl.innerHTML = "";
+                const labels = ["A", "B", "C", "D"];
+                q.options.forEach((optText, i) => {
+                    const btn = document.createElement("button");
+                    btn.className = "quiz-opt";
+                    btn.textContent = `${labels[i]}. ${optText}`;
+                    btn.addEventListener("click", () => {
+                        optsEl.querySelectorAll("button").forEach((b) => b.disabled = true);
+                        btn.dataset.picked = "1";
+                        socket.emit("submit_answer", { answer: i });
+                    });
+                    optsEl.appendChild(btn);
+                });
+            });
+
+            socket.on("answer_result", (res) => {
+                myState = res.player;
+                updateHUD();
+                const opts = document.querySelectorAll("#q-options button");
+                opts.forEach((b, idx) => {
+                    if (idx === res.correct_index) b.classList.add("correct");
+                    else if (b.dataset.picked) b.classList.add("wrong");
+                });
+                const fb = document.getElementById("q-feedback");
+                fb.style.display = "block";
+                fb.style.background = res.correct ? "#dcfce7" : "#fee2e2";
+                fb.style.color = res.correct ? "#14532d" : "#7f1d1d";
+                fb.innerHTML = res.correct
+                    ? `<b>✅ Chính xác! +${res.reward} xu.</b><br/>${res.explanation || ""}`
+                    : `<b>❌ Chưa đúng!</b> Đáp án đúng: <b>${res.correct_text}</b><br/>${res.explanation || ""}`;
+                document.getElementById("btn-next-q").style.display = "inline-flex";
+                if (res.correct) sfx.growChime();
+            });
+
+            socket.on("play_intro", () => {
+                if (introActive) return;
+                introActive = true;
+                MCWorld.playIntroCutscene({
+                    audioUrls,
+                    showMuteButton: true,
+                    onComplete: () => {
+                        introActive = false;
+                        socket.emit("intro_finished_by_client");
+                    }
+                });
+            });
+
+            socket.on("kicked", ({ message }) => {
+                WUI.alertDialog({ title: "Thông báo", message }).then(() => location.reload());
+            });
+
+            // Animation Loop
+            let prev = performance.now();
+            function animate(now) {
+                requestAnimationFrame(animate);
+                const dt = Math.min(0.05, (now - prev) / 1000);
+                prev = now;
+
+                if (joined) {
+                    let forward = 0, strafe = 0;
+                    if (keys["KeyW"] || keys["ArrowUp"]) forward += 1;
+                    if (keys["KeyS"] || keys["ArrowDown"]) forward -= 1;
+                    if (keys["KeyD"] || keys["ArrowRight"]) strafe += 1;
+                    if (keys["KeyA"] || keys["ArrowLeft"]) strafe -= 1;
+                    forward -= joyVec.y;
+                    strafe += joyVec.x;
+
+                    const speed = 6.2;
+                    const len = Math.hypot(forward, strafe);
+                    if (len > 0.05) {
+                        const nf = forward / Math.max(1, len);
+                        const ns = strafe / Math.max(1, len);
+                        const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+                        px += (-sinY * nf + cosY * ns) * speed * dt;
+                        pz += (-cosY * nf - sinY * ns) * speed * dt;
+                        px = Math.max(-21, Math.min(21, px));
+                        pz = Math.max(-21, Math.min(21, pz));
+                    }
+
+                    vy -= 16 * dt;
+                    py += vy * dt;
+                    if (py < 0) { py = 0; vy = 0; }
+
+                    camera.position.set(px, py + 1.68, pz);
+                    camera.rotation.order = "YXZ";
+                    camera.rotation.set(pitch, yaw, 0);
+
+                    document.getElementById("npc-prompt").style.display = nearNPC() ? "inline-flex" : "none";
+
+                    if (now - lastEmitMove > 110) {
+                        lastEmitMove = now;
+                        socket.emit("player_move", { x: px, z: pz, yaw });
+                    }
+                    drawMinimap();
+                } else {
+                    const ang = now * 0.00025;
+                    camera.position.set(Math.sin(ang) * 16, 9.5, Math.cos(ang) * 16);
+                    camera.lookAt(0, 1.5, 0);
+                }
+
+                // NPC animation nhẹ
+                motherNpc.rotation.y = Math.atan2(px, pz);
+                motherNpc.userData.rightArmPivot.rotation.x = Math.sin(now * 0.0025) * 0.14;
+                motherNpc.userData.leftArmPivot.rotation.x = -Math.sin(now * 0.0025) * 0.14;
+
+                // Interpolate other players
+                for (const op of otherPlayers.values()) {
+                    op.mesh.position.x += (op.x - op.mesh.position.x) * 0.2;
+                    op.mesh.position.z += (op.z - op.mesh.position.z) * 0.2;
+                    op.mesh.rotation.y = op.yaw + Math.PI;
+                }
+
+                renderer.render(scene, camera);
+            }
+            requestAnimationFrame(animate);
+
+            window.addEventListener("resize", () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        })();
+    </script>
+</body>
+</html>

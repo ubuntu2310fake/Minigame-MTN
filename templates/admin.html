@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bảng điều khiển Admin • WinUI 3</title>
+    <link rel="stylesheet" href="/static/css/wui-base.css" />
+    <link rel="stylesheet" href="/static/css/wui-custom.css" />
+    <style>
+        body {
+            margin: 0; padding: 22px; min-height: 100vh;
+            background: linear-gradient(135deg, #eef4f9 0%, #f3f6f4 50%, #edf2f7 100%);
+            color: #1a1a1a;
+        }
+        .shell { max-width: 1180px; margin: 0 auto; }
+        .topbar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 12px; margin-bottom: 18px;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(18px);
+            border: 1px solid rgba(0,0,0,0.08); border-radius: 10px;
+            padding: 18px 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.05); margin-bottom: 16px;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+        .kpi {
+            background: #fff; border: 1px solid rgba(0,0,0,0.07); border-radius: 9px; padding: 14px 16px;
+        }
+        .kpi .k-label { font-size: 12.5px; color: #5c5c5c; }
+        .kpi .k-val { font-size: 26px; font-weight: 700; color: #005fba; margin-top: 4px; }
+        .control-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #ececec; }
+        th { color: #555; font-weight: 600; font-size: 12.5px; }
+        .log-box { max-height: 210px; overflow-y: auto; font-size: 13px; }
+        .log-item { padding: 6px 0; border-bottom: 1px solid #f0f0f0; display: flex; gap: 8px; }
+        .log-ts { color: #005fba; font-weight: 600; min-width: 64px; }
+        .settings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+        .field label { display: block; font-size: 12.5px; color: #555; margin-bottom: 4px; }
+        .field input { width: 100%; }
+        @media (max-width: 900px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .settings-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <div class="topbar">
+            <div>
+                <h1 style="margin:0;font-size:24px;">🌿 Quản trị Hành Động Bảo Vệ Môi Trường</h1>
+                <div style="font-size:13px;color:#5c5c5c;">Giao diện điều khiển WinUI 3 • Đồng bộ thời gian thực qua WebSocket</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a class="wui-btn" href="/" target="_blank" style="text-decoration:none;">🎮 Mở trang Người chơi</a>
+                <a class="wui-btn wui-btn-primary" href="/tv" target="_blank" style="text-decoration:none;">📺 Mở màn chiếu TV</a>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi"><div class="k-label">Trạng thái</div><div class="k-val" id="kpi-phase" style="font-size:20px;">Đang chờ</div></div>
+            <div class="kpi"><div class="k-label">Thời gian còn lại</div><div class="k-val" id="kpi-timer">05:00</div></div>
+            <div class="kpi"><div class="k-label">Người chơi online</div><div class="k-val" id="kpi-players" style="color:#107c10;">0</div></div>
+            <div class="kpi"><div class="k-label">Cây đã lớn / Mầm</div><div class="k-val" id="kpi-trees" style="color:#107c10;">0 / 0</div></div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin:0 0 6px;font-size:16.5px;">Điều khiển ván đấu</h3>
+            <div class="control-row">
+                <div>
+                    <div style="font-size:12px;color:#666;margin-bottom:4px;">Thời gian thi đấu</div>
+                    <div id="duration-dropdown"></div>
+                </div>
+                <div style="align-self:flex-end;display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="btn-start-intro" class="wui-btn wui-btn-success">▶ Bắt đầu (Có phim mở đầu)</button>
+                    <button id="btn-start-fast" class="wui-btn wui-btn-primary">⚡ Bắt đầu ngay</button>
+                    <button id="btn-skip-intro" class="wui-btn">⏭ Kết thúc phim mở đầu</button>
+                    <button id="btn-pause" class="wui-btn">⏸ Tạm dừng</button>
+                    <button id="btn-resume" class="wui-btn">▶ Tiếp tục</button>
+                    <button id="btn-end" class="wui-btn wui-btn-danger">🏁 Kết thúc</button>
+                    <button id="btn-reset" class="wui-btn wui-btn-danger">🔄 Đặt lại thế giới</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h3 style="margin:0 0 10px;font-size:16.5px;">Bảng xếp hạng & Quản lý người chơi</h3>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>Tên</th><th>Skin</th><th>Cây lớn</th><th>Mầm</th><th>Xu</th><th>Đúng/Sai</th><th>Thao tác</th></tr>
+                        </thead>
+                        <tbody id="players-tbody">
+                            <tr><td colspan="8" style="color:#888;text-align:center;">Chưa có người chơi nào</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h3 style="margin:0 0 8px;font-size:16.5px;">Kho câu hỏi Ngữ văn 11 (JSON)</h3>
+                    <div id="q-meta" style="font-size:13.5px;line-height:1.6;color:#333;">Đang tải...</div>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin:0 0 8px;font-size:16.5px;">Nhật ký sự kiện</h3>
+                    <div class="log-box" id="log-box"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="margin:0 0 4px;font-size:16.5px;">Cấu hình xu thưởng & giá vật phẩm</h3>
+            <div class="settings-grid">
+                <div class="field"><label>Giá Mầm cây (xu)</label><input id="in-sap-cost" type="number" class="wui-input" value="10" /></div>
+                <div class="field"><label>Giá Bột xương (xu)</label><input id="in-bone-cost" type="number" class="wui-input" value="10" /></div>
+                <div class="field"><label>Thưởng NB (xu)</label><input id="in-rew-nb" type="number" class="wui-input" value="20" /></div>
+                <div class="field"><label>Thưởng TH (xu)</label><input id="in-rew-th" type="number" class="wui-input" value="30" /></div>
+                <div class="field"><label>Thưởng VD (xu)</label><input id="in-rew-vd" type="number" class="wui-input" value="45" /></div>
+                <div class="field"><label>Thưởng VDC (xu)</label><input id="in-rew-vdc" type="number" class="wui-input" value="60" /></div>
+            </div>
+            <div style="margin-top:12px;">
+                <button id="btn-save-settings" class="wui-btn wui-btn-primary">💾 Lưu cấu hình</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/vendor/socket.io.min.js"></script>
+    <script src="/static/js/wui.js"></script>
+    <script>
+        (function () {
+            const socket = io();
+            const durDropdown = WUI.initDropdown(document.getElementById("duration-dropdown"), {
+                value: 300,
+                options: [
+                    { value: 120, label: "2 phút" },
+                    { value: 180, label: "3 phút" },
+                    { value: 300, label: "5 phút (Khuyên dùng)" },
+                    { value: 420, label: "7 phút" },
+                    { value: 600, label: "10 phút" }
+                ]
+            });
+
+            fetch("/api/questions/summary").then((r) => r.json()).then((m) => {
+                const d = m.distribution || {};
+                document.getElementById("q-meta").innerHTML =
+                    `<b>Tổng số:</b> ${m.total} câu trắc nghiệm 4 phương án<br/>` +
+                    `<b>Nguồn:</b> ${m.source}<br/>` +
+                    `<b>Phân bố:</b> NB: <b>${d.NB || 0}</b> • TH: <b>${d.TH || 0}</b> (70%) • VD: <b>${d.VD || 0}</b> (20%) • VDC: <b>${d.VDC || 0}</b> (10%)`;
+            });
+
+            document.getElementById("btn-start-intro").addEventListener("click", async () => {
+                const ok = await WUI.confirmDialog({
+                    title: "Bắt đầu với phim mở đầu?",
+                    message: `Phát đoạn phim Mẹ Thiên Nhiên đồng bộ trên cả màn chiếu TV và người chơi, sau đó đếm ngược ${durDropdown.getValue() / 60} phút.`,
+                    confirmText: "Bắt đầu ngay"
+                });
+                if (!ok) return;
+                socket.emit("admin_action", { action: "start_game", duration_sec: Number(durDropdown.getValue()), skip_intro: false });
+                WUI.toast("Đã kích hoạt đoạn phim mở đầu!", "success");
+            });
+
+            document.getElementById("btn-start-fast").addEventListener("click", async () => {
+                const ok = await WUI.confirmDialog({
+                    title: "Bắt đầu nhanh?",
+                    message: "Bỏ qua đoạn phim mở đầu và cho học sinh trồng rừng ngay lập tức.",
+                    confirmText: "Bắt đầu"
+                });
+                if (!ok) return;
+                socket.emit("admin_action", { action: "start_game", duration_sec: Number(durDropdown.getValue()), skip_intro: true });
+                WUI.toast("Ván đấu đã bắt đầu!", "success");
+            });
+
+            document.getElementById("btn-skip-intro").addEventListener("click", () => {
+                socket.emit("admin_action", { action: "finish_intro" });
+                WUI.toast("Đã chuyển thẳng sang gameplay!", "info");
+            });
+
+            document.getElementById("btn-pause").addEventListener("click", () => socket.emit("admin_action", { action: "pause_game" }));
+            document.getElementById("btn-resume").addEventListener("click", () => socket.emit("admin_action", { action: "resume_game" }));
+
+            document.getElementById("btn-end").addEventListener("click", async () => {
+                const ok = await WUI.confirmDialog({
+                    title: "Kết thúc ván đấu?",
+                    message: "Hệ thống sẽ chốt bảng xếp hạng hiện tại và thông báo cho tất cả người chơi.",
+                    confirmText: "Kết thúc",
+                    danger: true
+                });
+                if (!ok) return;
+                socket.emit("admin_action", { action: "end_game" });
+                WUI.toast("Đã kết thúc ván đấu!", "warning");
+            });
+
+            document.getElementById("btn-reset").addEventListener("click", async () => {
+                const ok = await WUI.confirmDialog({
+                    title: "Đặt lại toàn bộ thế giới?",
+                    message: "Toàn bộ cây đã trồng và điểm số hiện tại của học sinh sẽ được xóa để chơi lại từ đầu.",
+                    confirmText: "Đặt lại",
+                    danger: true
+                });
+                if (!ok) return;
+                socket.emit("admin_action", { action: "reset_world" });
+                WUI.toast("Đã đặt lại thế giới!", "info");
+            });
+
+            document.getElementById("btn-save-settings").addEventListener("click", () => {
+                socket.emit("admin_action", {
+                    action: "update_settings",
+                    duration_sec: Number(durDropdown.getValue()),
+                    sapling_cost: Number(document.getElementById("in-sap-cost").value),
+                    bone_meal_cost: Number(document.getElementById("in-bone-cost").value),
+                    reward_nb: Number(document.getElementById("in-rew-nb").value),
+                    reward_th: Number(document.getElementById("in-rew-th").value),
+                    reward_vd: Number(document.getElementById("in-rew-vd").value),
+                    reward_vdc: Number(document.getElementById("in-rew-vdc").value)
+                });
+                WUI.toast("Đã lưu cấu hình xu và vật phẩm!", "success");
+            });
+
+            function render(snap) {
+                const phaseText = { waiting: "Đang chờ", intro: "Chiếu phim mở đầu", playing: "Đang chơi", paused: "Tạm dừng", ended: "Đã kết thúc" };
+                document.getElementById("kpi-phase").textContent = phaseText[snap.phase] || snap.phase;
+                document.getElementById("kpi-timer").textContent = WUI.formatTime(snap.remaining_sec);
+                document.getElementById("kpi-players").textContent = snap.player_count || 0;
+                document.getElementById("kpi-trees").textContent = `${snap.stats?.total_trees || 0} / ${snap.stats?.total_saplings || 0}`;
+
+                const tbody = document.getElementById("players-tbody");
+                const lb = snap.leaderboard || [];
+                if (!lb.length) {
+                    tbody.innerHTML = `<tr><td colspan="8" style="color:#888;text-align:center;">Chưa có người chơi nào</td></tr>`;
+                } else {
+                    tbody.innerHTML = lb.map((p) => `
+                        <tr>
+                            <td><b>#${p.rank}</b></td>
+                            <td>${p.name}</td>
+                            <td>${p.gender === "alex" ? "Alex (Nữ)" : "Steve (Nam)"}</td>
+                            <td style="color:#107c10;font-weight:700;">${p.trees_grown}</td>
+                            <td>${p.saplings_planted}</td>
+                            <td>${p.money}</td>
+                            <td>${p.correct_count}/${p.wrong_count}</td>
+                            <td><button class="wui-btn wui-btn-danger" style="height:28px;font-size:12px;" data-kick="${p.sid}" data-name="${p.name}">Mời ra</button></td>
+                        </tr>
+                    `).join("");
+                    tbody.querySelectorAll("[data-kick]").forEach((btn) => {
+                        btn.addEventListener("click", async () => {
+                            const ok = await WUI.confirmDialog({
+                                title: "Mời người chơi rời phòng?",
+                                message: `Bạn có chắc muốn mời "${btn.dataset.name}" rời khỏi phòng chơi?`,
+                                confirmText: "Mời ra",
+                                danger: true
+                            });
+                            if (ok) socket.emit("admin_action", { action: "kick_player", sid: btn.dataset.kick });
+                        });
+                    });
+                }
+
+                const logBox = document.getElementById("log-box");
+                logBox.innerHTML = (snap.events_log || []).map((e) => `
+                    <div class="log-item"><span class="log-ts">${e.ts}</span><span>${e.msg}</span></div>
+                `).join("");
+            }
+
+            socket.on("state_update", render);
+            socket.on("timer_tick", (t) => {
+                document.getElementById("kpi-timer").textContent = WUI.formatTime(t.remaining_sec);
+                const phaseText = { waiting: "Đang chờ", intro: "Chiếu phim mở đầu", playing: "Đang chơi", paused: "Tạm dừng", ended: "Đã kết thúc" };
+                document.getElementById("kpi-phase").textContent = phaseText[t.phase] || t.phase;
+            });
+        })();
+    </script>
+</body>
+</html>
